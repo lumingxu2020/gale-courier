@@ -1,0 +1,20 @@
+{
+  "description": "季风信使 · 原生微信小游戏",
+  "compileType": "game",
+  "minigameRoot": "./",
+  "projectname": "gale-courier",
+  "appid": "touristappid",
+  "setting": {
+    "es6": true,
+    "minified": true
+  },
+  "packOptions": {
+    "ignore": [
+      { "type": "file", "value": ".nojekyll" },
+      { "type": "file", "value": "index.html" },
+      { "type": "file", "value": "browser.js" },
+      { "type": "file", "value": "README.md" },
+      { "type": "folder", "value": "tests" }
+    ]
+  }
+}

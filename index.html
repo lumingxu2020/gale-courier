@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#142928">
+  <title>季风信使 · GALE COURIER</title>
+  <style>
+    * { box-sizing: border-box }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #142928 }
+    #game { display: block; width: 100%; height: 100%; outline: none; touch-action: none; user-select: none }
+    #failure { position: absolute; inset: 0; padding: 2rem; color: #f1f4e7; font: 16px system-ui; align-content: center; text-align: center }
+    .sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%) }
+  </style>
+</head>
+<body>
+  <canvas id="game" tabindex="0" aria-label="季风信使 3D 跑酷，回车开始，方向键移动，数字键 1 至 3 使用道具，Esc 暂停"></canvas>
+  <div class="sr" id="status" role="status" aria-live="polite"></div>
+  <div id="failure" hidden>当前设备无法启动 WebGL。可以在支持 WebGL 的浏览器或微信小游戏中打开。</div>
+  <script src="src/runner.js" defer></script>
+  <script src="src/render.js" defer></script>
+  <script src="src/world.js" defer></script>
+  <script src="src/ui.js" defer></script>
+  <script src="src/app.js" defer></script>
+  <script src="browser.js" defer></script>
+</body>
+</html>
