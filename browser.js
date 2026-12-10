@@ -5,30 +5,16 @@
   const failure = document.querySelector('#failure');
   const status = document.querySelector('#status');
   const layer = document.createElement('canvas');
-  let audio;
-  let app;
-  const effects = {
-    start:'start',tap:'coin',coin:'coin',jump:'jump',slide:'slide',
-    power:'power',block:'power',crash:'crash',finish:'finish',
-  };
-
-  function unlockSound() {
-    if (!audio) audio = {};
-  }
-
-  function sound(key) {
-    const name = effects[key];
-    if (!name || !audio) return;
-    if (!audio[name]) audio[name] = new Audio('audio/'+name+'.wav');
-    const clip = audio[name];
+  const Mixer = globalThis.GaleAudio && globalThis.GaleAudio.Mixer;
+  const audio = Mixer ? new Mixer(() => new Audio(), clip => {
     clip.currentTime = 0;
-    clip.volume = 0.42;
-    clip.play().catch(() => {});
-  }
+    return clip.play();
+  }) : null;
+  let app;
 
   try {
     app = new globalThis.GaleApp.App({
-      canvas,layer,sound,unlockSound,
+      canvas,layer,audio,
       frame: callback => requestAnimationFrame(callback),
       size: () => ({ width:canvas.clientWidth,height:canvas.clientHeight,pixel:devicePixelRatio,top:0,bottom:0,sides:0 }),
       read: key => localStorage.getItem(key),

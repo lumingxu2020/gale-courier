@@ -1,13 +1,15 @@
 'use strict';
 
 const { App } = require('./src/app');
+const { Mixer } = require('./src/audio');
 const canvas = wx.createCanvas();
 const layer = wx.createCanvas();
-const soundMap = {
-  start:'start',tap:'coin',coin:'coin',jump:'jump',slide:'slide',
-  power:'power',block:'power',crash:'crash',finish:'finish',
-};
-const audio = {};
+const audio = typeof wx.createInnerAudioContext === 'function'
+  ? new Mixer(() => wx.createInnerAudioContext(), clip => {
+    clip.stop();
+    clip.play();
+  })
+  : null;
 let app;
 
 function readSize() {
@@ -22,26 +24,9 @@ function readSize() {
   };
 }
 
-function sound(key) {
-  const name = soundMap[key];
-  if (!name || !wx.createInnerAudioContext) return;
-  try {
-    if (!audio[name]) {
-      const clip = wx.createInnerAudioContext();
-      clip.src = 'audio/'+name+'.wav';
-      clip.volume = 0.42;
-      audio[name] = clip;
-    }
-    audio[name].stop();
-    audio[name].play();
-  } catch (_) {
-    // Missing sound support does not interrupt a run.
-  }
-}
-
 try {
   app = new App({
-    canvas,layer,sound,
+    canvas,layer,audio,
     frame: callback => requestAnimationFrame(callback),
     size: readSize,
     read: key => wx.getStorageSync(key),

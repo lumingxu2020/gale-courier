@@ -20,6 +20,7 @@
       this.context = host.layer.getContext('2d');
       this.ui = new ui.Interface(this.context, host.layer);
       this.screen = 'home';
+      this.audioReady = false;
       this.time = 0;
       this.accumulator = 0;
       this.frameTime = null;
@@ -68,6 +69,7 @@
       this.pointer = null;
       this.frameTime = null;
       if (this.screen === 'playing') this.goto('paused');
+      else this.syncAudio();
     }
 
     show() {
@@ -75,6 +77,7 @@
       this.frameTime = null;
       this.resize();
       this.schedule();
+      this.syncAudio();
     }
 
     notify(message, length = 2) {
@@ -100,6 +103,7 @@
       this.accumulator = 0;
       this.notice = '';
       if (this.host.screen) this.host.screen(screen);
+      this.syncAudio();
     }
 
     begin() {
@@ -120,8 +124,14 @@
       this.save();
     }
 
+    syncAudio() {
+      if (this.host.audio) {
+        this.host.audio.sync(this.route.id,this.screen,this.audioReady && this.profile.sound && !this.hidden);
+      }
+    }
+
     play(key) {
-      if (this.profile.sound && this.host.sound) this.host.sound(key);
+      if (this.host.audio && this.audioReady && this.profile.sound && !this.hidden) this.host.audio.play(key);
     }
 
     feedback(type, payload) {
@@ -133,7 +143,7 @@
     }
 
     dispatch(id) {
-      if (this.host.unlockSound) this.host.unlockSound();
+      this.audioReady = true;
       this.ui.focus = '';
       if (id === 'start') this.begin();
       else if (id === 'pause' && this.screen === 'playing') this.goto('paused');
@@ -149,7 +159,7 @@
       } else if (id === 'sound') {
         this.profile.sound = !this.profile.sound;
         this.save();
-        if (this.profile.sound) this.play('tap');
+        if (this.profile.sound && this.screen !== 'paused') this.play('tap');
       } else {
         const [action,key] = id.split(':');
         if (action === 'route') {
@@ -187,11 +197,11 @@
         }
       }
       this.dirty = true;
+      this.syncAudio();
     }
 
     input(action) {
       if (this.screen !== 'playing' || this.run.outcome) return;
-      if (this.host.unlockSound) this.host.unlockSound();
       if (action === 'slide' && !this.run.slide) this.feedback('slide');
       game.control(this.run,action);
     }
@@ -235,9 +245,15 @@
       if (!p || p.id !== id) return;
       this.movePointer(id,x,y);
       this.pointer = null;
-      if (p.swiped || !p.button || Math.hypot(x-p.x,y-p.y) > 26) return;
-      const end = this.ui.hit(x,y);
-      if (end && end.id === p.button.id) this.dispatch(end.id);
+      if (!p.swiped && p.button && Math.hypot(x-p.x,y-p.y) <= 26) {
+        const end = this.ui.hit(x,y);
+        if (end && end.id === p.button.id) {
+          this.dispatch(end.id);
+          return;
+        }
+      }
+      this.audioReady = true;
+      this.syncAudio();
     }
 
     cancelPointer(id) {

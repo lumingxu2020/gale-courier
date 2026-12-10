@@ -6,6 +6,7 @@ test('WeChat entry boots, handles touch and lifecycle, and saves purchases and r
   const raf = [];
   const listeners = {};
   const storage = new Map();
+  const clips = [];
   const tracks = { draw:0, upload:0 };
   function stub(methods = {}) {
     return new Proxy(methods,{
@@ -43,6 +44,16 @@ test('WeChat entry boots, handles touch and lifecycle, and saves purchases and r
     getMenuButtonBoundingClientRect:() => ({bottom:54}),
     getStorageSync:key => storage.get(key),
     setStorageSync:(key,value) => storage.set(key,value),
+    createInnerAudioContext() {
+      const clip = {
+        playing:false,
+        play() { this.playing = true; },
+        pause() { this.playing = false; },
+        stop() { this.playing = false; },
+      };
+      clips.push(clip);
+      return clip;
+    },
     showModal:() => assert.fail('WeChat entry could not start'),
   };
   for (const event of ['TouchStart','TouchMove','TouchEnd','TouchCancel','Hide','Show','WindowResize']) {
@@ -65,10 +76,16 @@ test('WeChat entry boots, handles touch and lifecycle, and saves purchases and r
     assert.ok(labels.includes('季风信使'));
     assert.ok(tracks.draw > 2);
     assert.ok(tracks.upload > 0);
+    assert.equal(clips.length,0);
 
     tap(296,83);
     frame(16);
     assert.ok(labels.includes('积分商店'));
+    const music = clips[0];
+    assert.equal(music.src,'audio/music-harbor.mp3');
+    assert.equal(music.loop,true);
+    assert.equal(music.playing,true);
+    const menuVolume = music.volume;
     tap(331,371);
     frame(32);
     const { STORAGE_KEY } = require('../src/runner');
@@ -78,9 +95,15 @@ test('WeChat entry boots, handles touch and lifecycle, and saves purchases and r
 
     tap(339,277);
     frame(48);
+    tap(196,601);
+    frame(55);
+    assert.equal(music.src,'audio/music-canyon.mp3');
+    assert.equal(music.playing,true);
     tap(193,735);
     frame(64);
     assert.ok(labels.includes('得分'));
+    assert.ok(music.volume > menuVolume);
+    assert.ok(clips.some(clip => clip.src === 'audio/start.wav' && clip.playing));
     tap(120,770);
     frame(80);
     profile = JSON.parse(storage.get(STORAGE_KEY));
@@ -91,14 +114,22 @@ test('WeChat entry boots, handles touch and lifecycle, and saves purchases and r
     touch('TouchMove',190,375);
     touch('TouchEnd',190,375);
     listeners.Hide();
+    assert.equal(music.playing,false);
     frame(96);
     listeners.Show();
     frame(256);
     assert.ok(labels.includes('已暂停'));
+    assert.equal(music.playing,false);
     tap(103,506);
     frame(272);
     assert.ok(labels.includes('本次航行结束'));
     assert.ok(labels.includes('获得积分'));
+    assert.equal(music.playing,true);
+    tap(339,271);
+    frame(289);
+    tap(203,83);
+    assert.equal(music.playing,false);
+    assert.equal(JSON.parse(storage.get(STORAGE_KEY)).sound,false);
   } finally {
     delete global.wx;
     delete global.requestAnimationFrame;
