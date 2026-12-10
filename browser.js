@@ -15,6 +15,7 @@
   try {
     app = new globalThis.GaleApp.App({
       canvas,layer,audio,
+      initialRoute: new URLSearchParams(location.search).get('route'),
       frame: callback => requestAnimationFrame(callback),
       size: () => ({ width:canvas.clientWidth,height:canvas.clientHeight,pixel:devicePixelRatio,top:0,bottom:0,sides:0 }),
       read: key => localStorage.getItem(key),

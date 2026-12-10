@@ -15,6 +15,7 @@
     constructor(host) {
       this.host = host;
       this.profile = game.loadProfile(host.read);
+      if (game.routes.some(route => route.id === host.initialRoute)) this.profile.route = host.initialRoute;
       this.renderer = new graphics.Renderer(host.canvas);
       this.world = new scene.World(this.renderer);
       this.context = host.layer.getContext('2d');

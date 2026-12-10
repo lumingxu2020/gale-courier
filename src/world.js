@@ -24,8 +24,15 @@
       rock: [0x626f9f, 0x687dab, 0x809bc4], grass: [0xe0f0f2, 0xcbdef1, 0xc7d2ed],
       trees: [0x425980, 0x527796, 0x587190], light: 0x86efe7, polar: true,
     },
+    graybay: {
+      sky: 0x263f48, fog: 0x91a398, sun: 0xf1e0b4, water: 0x374f51,
+      road: 0x3b4949, edge: 0xb8ba9f, line: 0x93a299, metal: 0x354641,
+      rock: [0x4d6262, 0x627370, 0x5c6b65],
+      light: 0xffbd70, dock: true,
+    },
   };
   const CHUNK = 24, ROAD = 8.4;
+  const RADAR_X = 5.95, RADAR_Z = -22;
 
   function mountain(mesh, x, z, base, height, width, depth, colors, seed, stepped = false) {
     const random = game.randomize(seed);
@@ -65,7 +72,7 @@
 
   function buildBackground(id, t) {
     const mesh = new Mesh();
-    mesh.quad([-250, -3.15, 30], [250, -3.15, 30], [250, -3.15, -378], [-250, -3.15, -378], t.water, id === 'harbor' ? 1 : 0);
+    mesh.quad([-250, -3.15, 30], [250, -3.15, 30], [250, -3.15, -378], [-250, -3.15, -378], t.water, id === 'harbor' || t.dock ? 1 : 0);
     const random = game.randomize(id === 'polar' ? 31 : 28);
     for (let i = 0; i < 15; i++) {
       const x = (i - 7) * 20 + random() * 15;
@@ -79,10 +86,19 @@
         const x = side * (30 + i * 15 + random() * 17);
         const z = -63 - random() * 42 + i * 6;
         mountain(mesh, x, z, -5, 10 + random() * 19, 10 + random() * 16, 15 + random() * 8,
-          id === 'canyon' ? t.rock : [t.rock[side > 0 ? 1 : 0], t.rock[2], t.grass[i % 3]], 398 + i * side, id === 'canyon');
+          id === 'canyon' || t.dock ? t.rock : [t.rock[side > 0 ? 1 : 0], t.rock[2], t.grass[i % 3]], 398 + i * side, id === 'canyon');
       }
     }
-    if (!t.polar) {
+    if (t.dock) {
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 3; i++) {
+          const x = side * (23 + i * 26), z = -64 - i * 19;
+          mesh.box(x, -1.3, z, 21, 3.6, 23, 0x354541);
+          dockCrane(mesh,x,z-3,side,1.4+i*.19,t);
+          cargoBox(mesh,x-side*4,0.5,z+5,3.5,2.8,6.2,0x7a6957,t);
+        }
+      }
+    } else if (!t.polar) {
       for (let cluster = 0; cluster < 8; cluster++) {
         const x = (cluster - 3.3) * 34 + random() * 12;
         const y = 16 + random() * 13;
@@ -101,6 +117,106 @@
     return mesh;
   }
 
+  function beam(m, from, to, width, color) {
+    const dx = to[0]-from[0], dy = to[1]-from[1], dz = to[2]-from[2];
+    m.box((from[0]+to[0])/2, (from[1]+to[1])/2, (from[2]+to[2])/2, width,
+      Math.hypot(dx,dy,dz), width, color, Math.atan2(dx,dz), Math.atan2(Math.hypot(dx,dz),dy));
+  }
+
+  function dockCrane(m, x, z, side, scale, t) {
+    const p = (dx,y,dz) => [x+dx*side*scale,y*scale,z+dz*scale];
+    const gray = 0x586865;
+    for (const s of [-1,1]) {
+      beam(m,p(-2.4,0,s*2.1),p(-1.22,8.3,s*1.25),.34*scale,gray);
+      beam(m,p(2.4,0,s*2.1),p(1.22,8.3,s*1.25),.34*scale,gray);
+      beam(m,p(-2.1,2,s*2),p(1.22,7.6,s*1.25),.18*scale,t.metal);
+      beam(m,p(-6.3,8.6,s*1.2),p(3.4,8.6,s*1.2),.27*scale,gray);
+      beam(m,p(-5.7,8.7,s*1.2),p(-1.05,10.3,s*1.2),.13*scale,t.edge);
+    }
+    m.box(x,8.1*scale,z+1.15*scale,.97*scale,.76*scale,.66*scale,t.metal);
+    m.box(x,8.22*scale,z+1.51*scale,.66*scale,.29*scale,.08*scale,0xb3e9d3,0,0,2);
+    m.box(x-side*6.1*scale,7.2*scale,z,.11*scale,2.45*scale,.11*scale,t.metal);
+    m.box(x-side*6.1*scale,8.48*scale,z,.52*scale,.34*scale,.56*scale,t.light,0,0,2);
+  }
+
+  function cargoBox(m, x, y, z, w, h, length, color, t) {
+    m.box(x,y,z,w,h,length,color);
+    const face = z+length/2;
+    for (const side of [-1,1]) {
+      m.box(x+side*w*.43,y,face+.033,w*.076,h*.98,.10,t.edge);
+      m.box(x+side*w*.27,y+h*.09,face+.033,w*.032,h*.54,.065,t.metal);
+    }
+    m.box(x,y+h*.47,z,w,h*.085,length+.05,t.edge);
+    m.box(x,y-h*.47,face+.05,w,h*.088,.12,t.metal);
+    m.box(x,y+h*.07,face+.077,w*.35,h*.17,.036,0xd6b57f);
+    m.box(x,y+h*.07,face+.103,w*.2,h*.028,.012,t.metal);
+  }
+
+  function dockSide(m, side, pattern, t) {
+    const x = side * 8.35;
+    m.box(x,-.82,-CHUNK/2,7.85,1.52,CHUNK,0x445350);
+    m.box(side*4.76,.10,-CHUNK/2,.55,.26,CHUNK,0x716f5e);
+    for (const z of [-4,-12,-20]) {
+      m.box(side*4.76,.26,z,.30,.17,1.34,t.light,0,0,2);
+    }
+    if (pattern === 0 && side > 0) {
+      m.box(RADAR_X,.21,RADAR_Z,3.4,.48,3.15,t.edge);
+      for (const sx of [-1,1]) {
+        beam(m,[RADAR_X+sx*1.13,.43,RADAR_Z],[RADAR_X+sx*.51,4.65,RADAR_Z],.23,t.metal);
+        beam(m,[RADAR_X+sx*.94,1.1,RADAR_Z],[RADAR_X-sx*.58,4.3,RADAR_Z],.09,0x829087);
+      }
+      m.box(RADAR_X,4.62,RADAR_Z,2.34,.28,2.24,t.edge);
+      m.box(RADAR_X,4.91,RADAR_Z,.81,.38,.84,t.metal);
+      m.box(RADAR_X,4.97,RADAR_Z+.64,.67,.14,.12,t.light,0,0,2);
+      return;
+    }
+    if (pattern === 1 || (pattern === 0 && side < 0)) {
+      const z = pattern === 0 ? -17.4 : -7.2;
+      const tx = side*6.36;
+      m.box(tx,1.73,z,1.38,3.55,1.50,t.metal);
+      m.box(tx,3.37,z,2.73,.33,2.84,t.edge);
+      m.box(tx,4.16,z,2.39,1.33,2.40,0x50635e);
+      m.box(tx,4.97,z,2.67,.27,2.70,t.edge);
+      m.box(tx,4.28,z+1.215,1.91,.47,.05,0xb8dac3,0,0,2);
+      m.box(tx-side*1.21,4.28,z,.05,.47,1.70,0x85ab9d,0,0,2);
+      m.box(tx+.76,5.57,z,.075,1.14,.075,t.edge);
+      m.gem(tx+.76,6.15,z,.15,.12,.12,0xffa463,0,2);
+      cargoBox(m,side*8.45,.71,z+6,2.45,1.55,2.40,0x67775a,t);
+    } else {
+      const z = pattern === 2 ? -8.5 : -15;
+      cargoBox(m,side*7.17,1.25,z,3.65,2.56,6.0,pattern === 2 ? 0x6d785b : 0x8a6d54,t);
+      cargoBox(m,side*7.3,3.36,z-0.7,3.25,1.61,3.35,0x5a6e65,t);
+      for (const px of [side*9.9,side*11.3]) {
+        m.frustum(px,-.065,z+4.3,.46,.40,1.08,0x829087,9,0.18);
+      }
+    }
+    const poleX = side*5.14, poleZ = -3.8;
+    m.box(poleX,1.87,poleZ,.12,3.84,.12,t.edge);
+    m.box(poleX-side*.31,3.72,poleZ,.72,.15,.22,0x44534c);
+    m.box(poleX-side*.53,3.63,poleZ,.47,.06,.25,t.light,0,0,2);
+  }
+
+  function drawRadar(m, z, time, t) {
+    const x = RADAR_X, y = 6.07, angle = Math.sin(time*.9 + z*.07)*.72-.35;
+    const sin = Math.sin(angle), cos = Math.cos(angle);
+    const point = (a, radius, depth) => {
+      const px = Math.cos(a)*radius, dy = Math.sin(a)*radius*.82;
+      return [x+px*cos+depth*sin,y+dy,z+depth*cos-px*sin];
+    };
+    m.box(x,5.29,z,.28,.54,.32,t.edge);
+    const center = point(0,0,-.14);
+    for (let i = 0; i < 12; i++) {
+      const a = i/12*TAU, b = (i+1)/12*TAU;
+      m.triangle(center,point(b,.68,.02),point(a,.68,.02),i%2 ? 0xb1bdae : 0x839b8e);
+      m.quad(point(a,.68,.02),point(b,.68,.02),point(b,1.39,.40),point(a,1.39,.40),
+        i%2 ? 0x718a82 : 0xa8b8a8);
+      beam(m,point(a,1.38,.40),point(b,1.38,.40),.045,0xbcc4ad);
+    }
+    const receiver = point(0,0,.86);
+    beam(m,center,receiver,.08,t.metal);
+    m.gem(receiver[0],receiver[1],receiver[2],.13,.10,.12,t.light,0,2);
+  }
+
   function pylon(m, x, z, t) {
     m.box(x, -1.38, z, 0.52, 2.7, 0.6, t.metal);
     m.box(x, 0.28, z, 0.34, 0.57, 0.35, t.edge);
@@ -110,7 +226,7 @@
   function buildChunk(id, t, pattern) {
     const m = new Mesh(), random = game.randomize(144 + pattern * 71);
     m.box(0, -0.33, -CHUNK / 2, ROAD + 0.42, 0.62, CHUNK, t.metal);
-    m.box(0, -0.062, -CHUNK / 2, ROAD, 0.12, CHUNK, t.road);
+    m.box(0, -0.062, -CHUNK / 2, ROAD, 0.12, CHUNK, t.road, 0, 0, t.dock ? 3 : 0);
     for (let i = 0; i < 5; i++) {
       const z = -0.35 - i * 4.8;
       m.box(0, 0.003, z, 8.0, 0.008, 0.05, t.metal);
@@ -131,7 +247,9 @@
         if (i % 2 === 0) m.box(side * 3.94, 0.11, z, 0.25, 0.035, 0.44, t.light, 0, 0, 2);
       }
       const z = -7 - random() * 10;
-      if (id === 'harbor' && pattern === 0) {
+      if (t.dock) {
+        dockSide(m,side,pattern,t);
+      } else if (id === 'harbor' && pattern === 0) {
         const x = side * (8 + random() * 2);
         m.box(x, -1.75, z, 3.1, 2.95, 3.1, t.metal);
         m.box(x, -0.17, z, 3.26, 0.25, 3.28, t.edge);
@@ -159,7 +277,17 @@
         }
       }
     }
-    if (pattern === 2) {
+    if (t.dock && pattern === 0) {
+      const z = -12.4;
+      for (const side of [-1,1]) {
+        const x = side*3.93;
+        m.box(x,1.92,z,.39,3.90,.51,t.metal);
+        m.box(x,1.06,z+.28,.19,1.65,.08,t.light,0,0,2);
+      }
+      m.box(0,3.99,z,8.30,.50,.62,t.edge);
+      m.box(0,3.97,z+.33,3.58,.38,.08,t.metal);
+      for (const x of [-1.23,-.78,.78,1.23]) m.box(x,3.96,z+.39,.31,.11,.045,t.light,0,0,2);
+    } else if (pattern === 2) {
       const z = -12.5;
       for (const x of [-3.95, 3.95]) {
         m.box(x, 1.64, z, 0.34, 3.32, 0.36, t.edge);
@@ -175,13 +303,20 @@
   }
 
   function hazard(mesh, object, x, z, t) {
-    const orange = 0xe87d4a, tip = 0xffdf9e, dark = 0x283f42;
+    const orange = t.dock ? 0xb88751 : 0xe87d4a;
+    const tip = t.dock ? t.light : 0xffdf9e;
+    const dark = 0x283f42;
+    if (t.dock && object.type === 'freight') {
+      cargoBox(mesh,x,1,z,1.84,1.95,1.48,0x788263,t);
+      return;
+    }
     if (object.type === 'barrier') {
       mesh.box(x, 0.35, z, 1.82, 0.46, 0.42, orange);
       mesh.box(x, 0.63, z, 1.84, 0.13, 0.46, tip);
       for (let i = -1; i <= 1; i++) {
         mesh.box(x + i * 0.51, 0.35, z + 0.22, 0.35, 0.11, 0.054, dark, 0, i * 0.09);
       }
+      if (t.dock) mesh.box(x,.61,z+.231,1.57,.043,.024,0xffd298,0,0,2);
       for (const s of [-1, 1]) mesh.box(x + s * 0.70, 0.12, z, 0.21, 0.24, 0.59, dark);
     } else if (object.type === 'freight') {
       mesh.box(x, 1.00, z, 1.85, 2.02, 1.47, t.metal);
@@ -198,6 +333,33 @@
         mesh.box(x + s * 0.68, 1.41, z + 0.27, 0.16, 0.15, 0.048, tip, 0, 0, 2);
       }
       mesh.gem(x, 1.42, z + 0.27, 0.12, 0.12, 0.04, tip, 0, 2);
+      if (t.dock) {
+        for (const s of [-1,1]) mesh.box(x+s*.29,1.4,z+.26,.28,.053,.016,tip,0,0,2);
+      }
+    }
+  }
+
+  function extractionGate(m, z, t, time) {
+    const mint = 0xa0f7c7;
+    for (const s of [-1,1]) {
+      m.box(s*3.76,2.0,z,.76,4.0,1.28,t.edge);
+      m.box(s*3.76,2.07,z+.655,.43,3.44,.09,t.metal);
+      m.box(s*3.76,2.05,z+.713,.16,2.90,.05,mint,0,0,2);
+      m.box(s*3.76,4.05,z,1.07,.36,1.53,t.metal);
+      m.box(s*3.76,4.33,z,.31,.30,.34,Math.sin(time*6)>0 ? t.light : 0xa38368,0,0,2);
+    }
+    m.box(0,4.06,z,7.43,.58,1.0,t.metal);
+    m.box(0,4.17,z+.523,6.03,.072,.073,mint,0,0,2);
+    m.box(0,3.90,z,5.83,.08,.45,0xc8fadc,0,0,2);
+    for (const x of [-2.35,0,2.35]) {
+      for (const k of [0,1]) {
+        const pz = z+2.4+k*1.38;
+        m.quad([x-.51,.015,pz+.32],[x-.51,.015,pz+.49],[x,.015,pz+.15],[x,.015,pz-.04],mint,2);
+        m.quad([x,.015,pz-.04],[x,.015,pz+.15],[x+.51,.015,pz+.49],[x+.51,.015,pz+.32],mint,2);
+      }
+    }
+    for (let i = 0; i < 12; i++) {
+      m.box(i*.62-3.41,.016,z,.61,.021,.40,i%2 ? mint : t.metal,0,0,2);
     }
   }
 
@@ -224,8 +386,12 @@
     const crouch = slide ? 0.57 : 1;
     const lean = slide ? 0.48 : dead ? -0.32 : idle ? 0.01 : 0.12;
     const forward = Math.sin(lean), upright = Math.cos(lean);
-    const navy = 0x1c343a, teal = 0x35636b, hem = 0x79939a, white = 0xf3e9cc;
-    const jacket = 0xe97a43, orange = 0xffa55c, hard = 0xa54336, gold = 0xf2d385, dark = 0x473227;
+    const field = run.route.id === 'graybay';
+    const navy = field ? 0x242f2c : 0x1c343a, teal = field ? 0x5f705c : 0x35636b;
+    const hem = field ? 0x858d77 : 0x79939a, white = 0xf3e9cc;
+    const jacket = field ? 0x6b7753 : 0xe97a43, orange = field ? 0x9d9b6a : 0xffa55c;
+    const hard = field ? 0x435348 : 0xa54336, gold = field ? 0xd3bc81 : 0xf2d385;
+    const dark = field ? 0x263430 : 0x473227;
     mesh.frustum(x, 0.013, 0.18, 0.43 - y * 0.05, 0.43 - y * 0.05, 0.005, 0x385659, 12, 0, 0.84);
     mesh.transform = ([px, py, pz]) => {
       const yy = py * crouch * upright + pz * forward;
@@ -239,7 +405,7 @@
     mesh.box(0, 1.05, 0.019, 0.63, 0.10, 0.44, hard);
     mesh.box(0, 1.60, 0, 0.39, 0.16, 0.39, white);
     mesh.frustum(0, 1.63, -0.018, 0.28, 0.34, 0.20, 0xc68057, 9, 0.18, 0.88);
-    mesh.frustum(0, 1.79, -0.025, 0.348, 0.295, 0.235, 0xd55d3e, 10, 0.10, 0.95);
+    mesh.frustum(0, 1.79, -0.025, 0.348, 0.295, 0.235, field ? 0x6f805c : 0xd55d3e, 10, 0.10, 0.95);
     mesh.frustum(0, 1.99, -0.02, 0.295, 0.20, 0.125, orange, 10, 0.10, 0.95);
     mesh.box(0, 1.79, -0.27, 0.52, 0.095, 0.20, dark);
     mesh.box(0, 1.83, 0.294, 0.53, 0.080, 0.058, white);
@@ -254,6 +420,12 @@
     mesh.box(0, 1.31, 0.483, 0.30, 0.23, 0.047, dark);
     mesh.gem(0, 1.32, 0.52, 0.099, 0.114, 0.04, 0xf6df92, 0, 2);
     mesh.box(0, 1.112, 0.468, 0.31, 0.073, 0.064, 0xdea75c);
+    if (field) {
+      mesh.box(.235,1.31,.51,.12,.36,.12,hard);
+      mesh.box(.235,1.53,.51,.038,.23,.038,dark,0,.12);
+      mesh.box(.24,1.396,.579,.064,.069,.025,0xb2f6d4,0,0,2);
+      mesh.box(-.19,1.24,.48,.035,.29,.024,white);
+    }
     for (const s of [-1, 1]) {
       const step = dead ? s * 0.28 : idle ? s * 0.12 : Math.sin(stride + (s < 0 ? Math.PI : 0)) * 0.82;
       const leg = slide ? 1.03 : air ? s * 0.36 - 0.30 : step;
@@ -354,8 +526,13 @@
             drawTurbine(m, tx, tz, time);
           }
         }
+        if (t.dock && pattern === 0 && z > -135) drawRadar(m,z+RADAR_Z,time,t);
       }
-      if (run.route.length - run.distance < 155) worldFinish(m, run.distance - run.route.length, t);
+      if (run.route.length-run.distance < 155) {
+        const z = run.distance-run.route.length;
+        if (t.dock) extractionGate(m,z,t,time);
+        else worldFinish(m,z,t);
+      }
 
       for (let i = run.index; i < run.objects.length; i++) {
         const obj = run.objects[i], z = run.distance - obj.at, x = obj.lane * game.LANE;

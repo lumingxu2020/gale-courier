@@ -115,6 +115,7 @@
       harbor: ['#99c9c8','#457c77','#2c615a','#c9e6b7'],
       canyon: ['#f0b58c','#b86a52','#833d3b','#fae0a6'],
       polar: ['#747eb0','#4a5c9a','#283b72','#9cf8d1'],
+      graybay: ['#617b73','#425651','#203833','#ffce82'],
     }[route.id];
     c.fillStyle = colors[0]; c.fillRect(x, y, w, h);
     c.fillStyle = colors[3]; c.beginPath(); c.arc(x+w*0.74,y+h*0.28,h*0.15,0,Math.PI*2); c.fill();
@@ -124,8 +125,16 @@
       for (const [px,py] of values) c.lineTo(x+w*px,y+h*py);
       c.lineTo(x+w,y+h); c.closePath(); c.fill();
     }
-    peaks([[0,.9],[.21,.34],[.30,.50],[.40,.31],[.51,.61],[.7,.58],[.87,.25],[1,.52]], colors[1]);
-    peaks([[0,.88],[.2,.61],[.33,.51],[.51,.85],[.70,.65],[.9,.49],[1,.74]], colors[2]);
+    if (route.id === 'graybay') {
+      peaks([[0,.8],[.16,.35],[.25,.35],[.31,.51],[.51,.54],[.65,.74],[.88,.37],[1,.55]], colors[1]);
+      peaks([[0,.76],[.10,.76],[.10,.55],[.32,.55],[.32,.78],[.47,.78],[.47,.58],[.59,.58],[.59,.83],[.70,.83],[.70,.62],[1,.62]], colors[2]);
+      c.fillStyle = colors[3];
+      c.fillRect(x+w*.15,y+h*.63,w*.11,h*.08);
+      c.fillRect(x+w*.79,y+h*.72,w*.13,h*.08);
+    } else {
+      peaks([[0,.9],[.21,.34],[.30,.50],[.40,.31],[.51,.61],[.7,.58],[.87,.25],[1,.52]], colors[1]);
+      peaks([[0,.88],[.2,.61],[.33,.51],[.51,.85],[.70,.65],[.9,.49],[1,.74]], colors[2]);
+    }
     c.restore();
   }
 
@@ -221,9 +230,10 @@
 
     home(app, w, h, top, bottom, wide, pad) {
       const c = this.c, route = app.route, profile = app.profile;
-      const night = route.id === 'polar';
+      const extraction = route.id === 'graybay';
+      const night = route.id === 'polar' || extraction;
       const titleColor = night ? paper : ink;
-      const captionColor = night ? '#cce6e0' : '#284c49';
+      const captionColor = extraction ? route.color : night ? '#cce6e0' : '#284c49';
       const side = wide ? 40 : pad;
       const panelW = wide ? 330 : Math.min(w-pad*2, 414);
       const panelH = wide ? 272 : 234;
@@ -256,15 +266,15 @@
       if (wide) {
         const y = Math.max(top+125,h*0.31);
         line(c,side,y-17,36,captionColor);
-        text(c,'三条航线 · 3D 跑酷',side,y-34,12,captionColor,800);
+        text(c,extraction ? route.region : game.routes.length+' 条航线 · 3D 跑酷',side,y-34,12,captionColor,800);
         text(c,'季风',side-4,y+47,83,titleColor,900);
         text(c,'信使',side-4,y+133,83,titleColor,900);
-        text(c,'收集风标，跑完你的航线。',side+1,y+205,16,titleColor,690);
+        text(c,extraction ? route.terrain : '收集风标，跑完你的航线。',side+1,y+205,16,titleColor,690);
         this.button('help','操作指南',side,h-bottom-46,111,37,{fill:'rgba(16,33,33,.78)',size:12});
       } else {
         const titleY = top+Math.min(103, h*0.14);
         text(c,'季风信使',w/2,titleY+9,55,titleColor,900,'center');
-        text(c,'收集风标，跑完你的航线。',w/2,titleY+54,12,titleColor,700,'center');
+        text(c,extraction ? route.terrain : '收集风标，跑完你的航线。',w/2,titleY+54,12,titleColor,700,'center');
       }
 
       panel(c,panelX,panelY,panelW,panelH,15,dark,'rgba(222,247,223,.28)');
@@ -274,16 +284,17 @@
       const record = profile.records[route.id][profile.difficulty];
       const complete = record.clears > 0;
       text(c,(complete ? '已完赛  ·  ' : '')+route.length+' m',bx+bw,selectionY+8,11,route.color,800,'right',mono);
-      const routeY = selectionY+25, tile = (bw-12)/3;
+      const routeY = selectionY+25, gap = 6;
+      const tile = (bw-gap*(game.routes.length-1))/game.routes.length;
       game.routes.forEach((entry,index) => {
-        const x = bx+index*(tile+6), selected = entry === route, id = 'route:'+entry.id;
+        const x = bx+index*(tile+gap), selected = entry === route, id = 'route:'+entry.id;
         panel(c,x,routeY,tile,51,8,selected ? '#344e47' : '#223737',selected ? route.color : edge);
         landscape(c,entry,x+4,routeY+4,tile-8,24);
         text(c,entry.name,x+tile/2,routeY+39,11,selected ? paper : muted,selected ? 750 : 600,'center');
         if (this.focus === id) panel(c,x-2,routeY-2,tile+4,55,9,null,lime);
         this.buttons.push({id,x,y:routeY,w:tile,h:51});
       });
-      if (wide) text(c,route.terrain,bx,routeY+67,11,muted,540);
+      if (wide) text(c,extraction ? '终点 · 撤离门' : route.terrain,bx,routeY+67,11,muted,540);
 
       const diffY = routeY+(wide ? 82 : 61);
       text(c,'难度',bx,diffY+17,12,muted,750);
@@ -296,7 +307,7 @@
       text(c,'最高分  '+formatted(record.score),bx,diffY+50,11,muted,650);
       text(c,'计分 ×'+app.difficulty.factor,bx+bw,diffY+50,11,muted,650,'right');
       line(c,bx,start-8,bw);
-      this.button('start','开始跑酷',bx,start,bw,45,{icon:'play',fill:lime,color:ink,radius:8,size:16});
+      this.button('start',extraction ? '开始撤离' : '开始跑酷',bx,start,bw,45,{icon:'play',fill:extraction ? route.color : lime,color:ink,radius:8,size:16});
       if (!wide) {
         this.button('help','操作指南',w/2-48,h-bottom-20,96,25,{fill:'rgba(14,31,32,.66)',size:11,radius:7});
       }
@@ -356,7 +367,8 @@
       const y = cy-h/2;
       panel(c,x,y,w,h,16,'#142928','rgba(217,241,225,.30)');
       const bx = x+20, bw = w-40;
-      const title = {shop:'积分商店',help:'操作指南',paused:'已暂停',result:app.run.outcome === 'clear' ? '航线完成' : '本次航行结束'}[screen];
+      const clearTitle = app.run.route.id === 'graybay' ? '撤离成功' : '航线完成';
+      const title = {shop:'积分商店',help:'操作指南',paused:'已暂停',result:app.run.outcome === 'clear' ? clearTitle : '本次航行结束'}[screen];
       text(c,title,bx,y+35,26,paper,850);
       this.button('close','',x+w-54,y+15,37,37,{icon:'close'});
       line(c,bx,y+63,bw);

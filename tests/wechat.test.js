@@ -95,10 +95,15 @@ test('WeChat entry boots, handles touch and lifecycle, and saves purchases and r
 
     tap(339,277);
     frame(48);
-    tap(196,601);
+    tap(154,601);
     frame(55);
     assert.equal(music.src,'audio/music-canyon.mp3');
     assert.equal(music.playing,true);
+    tap(321,601);
+    frame(59);
+    assert.ok(labels.includes('灰湾撤离'));
+    assert.equal(music.src,'audio/music-graybay.mp3');
+    assert.equal(JSON.parse(storage.get(STORAGE_KEY)).route,'graybay');
     tap(193,735);
     frame(64);
     assert.ok(labels.includes('得分'));

@@ -112,11 +112,13 @@
     varying vec3 vWorld;
     varying vec4 vColor;
     varying float vDepth;
+    varying float vChunkZ;
     void main() {
       vWorld = position + offset;
       gl_Position = camera * vec4(vWorld, 1.0);
       vDepth = gl_Position.w;
       vColor = color;
+      vChunkZ = position.z;
     }
   `;
   const sceneFragment = `
@@ -124,6 +126,7 @@
     varying vec3 vWorld;
     varying vec4 vColor;
     varying float vDepth;
+    varying float vChunkZ;
     uniform vec3 fogColor;
     uniform float time;
     void main() {
@@ -135,6 +138,11 @@
         float reflection = exp(-abs(vWorld.x + 21.0)*0.075);
         col *= 0.88 + 0.09*crossWave + wave*0.055;
         col += ripples * vec3(0.10, 0.22, 0.20) * (0.35 + 0.65*reflection) * (1.0 - smoothstep(35.0, 165.0, vDepth));
+      } else if (vColor.a > 2.5) {
+        float x = (abs(vWorld.x)-3.71)*0.72;
+        float z = (mod(-vChunkZ, 8.0)-4.0)*0.63;
+        float glint = exp(-x*x-z*z)*(.80+.20*sin(vChunkZ*13.0));
+        col += glint * vec3(0.13, 0.083, 0.039);
       }
       float fog = smoothstep(23.0, 245.0, vDepth) * 0.94;
       gl_FragColor = vec4(mix(col, fogColor, fog), 1.0);
@@ -156,12 +164,14 @@
     uniform vec3 sunColor;
     uniform float aspect;
     uniform float polar;
+    uniform float dock;
     void main() {
-      vec2 ray = vec2((uv.x-0.33)*aspect, uv.y-0.70);
+      vec2 ray = vec2((uv.x-0.33)*aspect, uv.y-0.70-dock*.038);
       float sunDistance = length(ray);
       vec3 col = mix(horizon, zenith, smoothstep(0.38, 1.05, uv.y));
-      float halo = exp(-sunDistance * 7.0) * 0.37;
-      float disk = 1.0-smoothstep(0.072, 0.075, sunDistance);
+      float halo = exp(-sunDistance * (7.0+dock*5.0)) * (0.37-dock*.21);
+      float radius = 0.072-dock*.037;
+      float disk = 1.0-smoothstep(radius, radius+.003, sunDistance);
       col = mix(col, sunColor, (halo + disk*0.78)*(1.0-polar*0.91));
       float band = sin(uv.x*5.0 + 0.9)*0.13 + sin(uv.x*13.0)*0.025;
       float ribbon = exp(-abs(uv.y-0.72-band)*11.0) * smoothstep(-0.8, 0.6, sin(uv.x*7.4+uv.y*3.0));
@@ -207,7 +217,7 @@
       this.gl = gl;
       this.canvas = canvas;
       this.scene = program(gl, sceneVertex, sceneFragment, ['position', 'color'], ['camera', 'offset', 'fogColor', 'time']);
-      this.sky = program(gl, screenVertex, skyFragment, ['position'], ['horizon', 'zenith', 'sunColor', 'aspect', 'polar']);
+      this.sky = program(gl, screenVertex, skyFragment, ['position'], ['horizon', 'zenith', 'sunColor', 'aspect', 'polar', 'dock']);
       this.overlay = program(gl, screenVertex, overlayFragment, ['position'], ['image']);
       this.screenBuffer = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, this.screenBuffer);
@@ -256,6 +266,7 @@
       gl.uniform3fv(sky.sunColor, rgb(theme.sun));
       gl.uniform1f(sky.aspect, aspect);
       gl.uniform1f(sky.polar, theme.polar ? 1 : 0);
+      gl.uniform1f(sky.dock, theme.dock ? 1 : 0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       const scene = this.scene;
       gl.enable(gl.DEPTH_TEST);

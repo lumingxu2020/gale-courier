@@ -109,3 +109,15 @@ test('invalid local data falls back to defaults or bounded values', () => {
   assert.equal(profile.difficulty,'normal');
   assert.deepEqual(profile.inventory,{shield:99,magnet:0,double:0});
 });
+
+test('existing saves gain an empty Graybay record and keep their previous progress', () => {
+  const save = game.loadProfile(() => '');
+  save.route = 'polar';
+  save.records.polar.hard = {score:2400,distance:860,clears:0};
+  delete save.records.graybay;
+  const restored = game.loadProfile(() => JSON.stringify(save));
+  assert.equal(restored.route,'polar');
+  assert.equal(restored.points,save.points);
+  assert.deepEqual(restored.records.polar.hard,save.records.polar.hard);
+  assert.deepEqual(restored.records.graybay.hard,{score:0,distance:0,clears:0});
+});

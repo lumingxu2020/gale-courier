@@ -8,6 +8,21 @@
     { id: 'harbor', name: '云岬风港', region: '海岸航线', length: 640, terrain: '沿着跨海栈桥，穿过风塔与货运码头。', hazards: ['barrier', 'freight', 'gantry'], color: '#58c6bd' },
     { id: 'canyon', name: '赤岩遗迹', region: '峡谷航线', length: 820, terrain: '在红岩峡谷间奔跑，穿过遗迹的石拱。', hazards: ['barrier', 'gantry', 'freight', 'barrier'], color: '#f1a063' },
     { id: 'polar', name: '极光雪脊', region: '雪山航线', length: 1000, terrain: '翻越冰原栈道，掠过峡脊上的气象站。', hazards: ['gantry', 'freight', 'barrier', 'gantry'], color: '#b0a8ff' },
+    {
+      id: 'graybay', name: '灰湾撤离', region: '战术撤离航线', length: 920,
+      terrain: '穿过夜间货场与雷达站，抵达撤离门。',
+      hazards: ['freight', 'gantry', 'freight', 'barrier'], color: '#f5cb81',
+      opening: [
+        ['freight', 0, 38, -1, 30],
+        ['gantry', -1, 65, 0, 58],
+        ['barrier', 0, 91, 1, 85],
+      ],
+    },
+  ];
+  const standardOpening = [
+    ['barrier', 0, 34, -1, 29],
+    ['freight', -1, 60, 0, 54],
+    ['gantry', 0, 86, 1, 80],
   ];
   const difficulties = [
     { id: 'easy', name: '休闲', speed: 13, max: 21, spacing: 25, pairs: 0.14, factor: 1 },
@@ -72,12 +87,10 @@
     }
 
     trail(0, 9, 6);
-    add('barrier', 0, 34);
-    trail(-1, 29, 5);
-    add('freight', -1, 60);
-    trail(0, 54, 5);
-    add('gantry', 0, 86);
-    trail(1, 80, 5);
+    for (const [type, lane, at, bypass, trailStart] of route.opening || standardOpening) {
+      add(type, lane, at);
+      trail(bypass, trailStart, 5);
+    }
     add('item', 0, 104, 'shield');
     trail(0, 108, 3);
 
