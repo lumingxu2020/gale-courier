@@ -1,7 +1,7 @@
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./runner'), require('./render'));
-  else root.GaleWorld = factory(root.GaleRunner, root.GaleRender);
-})(globalThis, function (game, render) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./runner'), require('./render'), require('./courier'));
+  else root.GaleWorld = factory(root.GaleRunner, root.GaleRender, root.GaleCourier);
+})(globalThis, function (game, render, courier) {
   'use strict';
 
   const { Mesh, TAU } = render;
@@ -29,6 +29,10 @@
       road: 0x3b4949, edge: 0xb8ba9f, line: 0x93a299, metal: 0x354641,
       rock: [0x4d6262, 0x627370, 0x5c6b65],
       light: 0xffbd70, dock: true,
+    },
+    garden: {
+      sky: 0x82b8dc, fog: 0xd7eff4, sun: 0xffedb9, road: 0xd7aa80,
+      line: 0xffe1a1, edge: 0xffe7b4, metal: 0x87636a, light: 0x8de1b4, garden: true,
     },
   };
   const CHUNK = 24, ROAD = 8.4;
@@ -71,6 +75,7 @@
   }
 
   function buildBackground(id, t) {
+    if (t.garden) return gardenBackground();
     const mesh = new Mesh();
     mesh.quad([-250, -3.15, 30], [250, -3.15, 30], [250, -3.15, -378], [-250, -3.15, -378], t.water, id === 'harbor' || t.dock ? 1 : 0);
     const random = game.randomize(id === 'polar' ? 31 : 28);
@@ -121,6 +126,115 @@
     const dx = to[0]-from[0], dy = to[1]-from[1], dz = to[2]-from[2];
     m.box((from[0]+to[0])/2, (from[1]+to[1])/2, (from[2]+to[2])/2, width,
       Math.hypot(dx,dy,dz), width, color, Math.atan2(dx,dz), Math.atan2(Math.hypot(dx,dz),dy));
+  }
+
+  function island(m,x,y,z,size) {
+    m.frustum(x,y-size*1.03,z,size*.09,size*.70,size*.81,0x866787,8,.28,1.12,size*.11);
+    m.frustum(x,y-size*.23,z,size*.70,size*.89,size*.20,0xb28088,8,.28,1.12);
+    m.frustum(x,y-size*.05,z,size*.90,size*.86,size*.17,0x6fbc7b,8,.28,1.12);
+    m.frustum(x,y+size*.11,z,size*.84,size*.63,size*.05,0xacd897,8,.28,1.12);
+  }
+
+  function gardenBackground() {
+    const mesh = new Mesh(), random = game.randomize(947);
+    for (let i=0; i<15; i++) {
+      const x = (i-7)*15+(random()-.5)*11;
+      const z = -105-random()*104;
+      const y = -15+random()*23;
+      island(mesh,x,y,z,5+random()*9);
+      if (i%3===0) {
+        mesh.frustum(x,y+.95,z,2.05,1.1,3.8,0x8fb5ad,6,.21);
+        mesh.frustum(x,y+4.75,z,1.32,0,2.35,0xa77f9e,6,.21);
+      }
+    }
+    for (let c=0; c<12; c++) {
+      const x = (c-5.5)*16+(random()-.5)*10;
+      const z = -67-random()*114;
+      const y = (c%3===0 ? 17 : -7) + 10*random();
+      for (let i=0; i<3; i++) {
+        mesh.ellipsoid(x+i*4.1,y+random(),z,4.8+random()*2,1.1+random()*1.4,2.65,0xf4f5e7);
+      }
+    }
+    return mesh;
+  }
+
+  function bloom(m,x,y,z,size,color) {
+    m.frustum(x,y,z,.055*size,.036*size,.75*size,0x558f61,6,0,1.04,size*.09);
+    const headX = x+.09*size, headY = y+.78*size;
+    for (let i=0; i<5; i++) {
+      const angle = i/5*TAU;
+      m.gem(headX+Math.cos(angle)*.22*size,headY+Math.sin(angle)*.22*size,z,.16*size,.154*size,.094*size,color,.13);
+    }
+    m.gem(headX,headY,z+.062*size,.113*size,.109*size,.11*size,0xffe1a0,.18,2);
+  }
+
+  function gardenArch(m,z,finish) {
+    const stone = finish ? 0xf3da9d : 0xd6a5a6;
+    for (const side of [-1,1]) {
+      const x = side*4.27;
+      m.box(x,.27,z,.83,.60,.91,0x967386);
+      m.frustum(x,.47,z,.38,.28,2.41,stone,8,.37,1.04);
+      m.box(x,2.89,z,.68,.36,.68,stone);
+    }
+    const accents = [0xf1be8f,0xe7acbe,0xc5ace6,0x91cadd,0x91d2b2];
+    for (let i=0; i<12; i++) {
+      const a = i/12*Math.PI, b = (i+1)/12*Math.PI;
+      const point = angle => [Math.cos(angle)*4.27,2.88+Math.sin(angle)*3.13,z];
+      beam(m,point(a),point(b),.49,finish ? accents[i%accents.length] : stone);
+      if (i%2===0) m.gem(...point(a),.19,.18,.21,accents[i%accents.length],.02,2);
+    }
+    m.gem(0,6.03,z+.31,.36,.44,.16,0xffe58f,0,2);
+  }
+
+  function gardenChunk(pattern,t) {
+    const mesh = new Mesh(), random = game.randomize(352+pattern*41);
+    mesh.box(0,-.324,-CHUNK/2,ROAD+.40,.63,CHUNK,t.metal);
+    const tiles = [0xe5b78f,0xd5a383,0xebb991,0xd9a888,0xe1ad89];
+    for (let row=0; row<8; row++) {
+      const z=-1.5-row*3;
+      for (let col=-2; col<=2; col++) {
+        const color = tiles[(Math.abs(col*3)+row+pattern)%tiles.length];
+        mesh.box(col*1.67,-.05,z,1.642,.102,2.96,color);
+      }
+      for (const x of [-1.175,1.175]) mesh.box(x,.013,z,.076,.014,1.32,t.line);
+    }
+    for (const side of [-1,1]) {
+      mesh.box(side*4.15,.069,-CHUNK/2,.24,.17,CHUNK,t.edge);
+      mesh.box(side*4.25,-.23,-CHUNK/2,.18,.20,CHUNK,0xea9687);
+      for (let k=0; k<4; k++) {
+        const z=-3-k*6;
+        mesh.box(side*4.22,.21,z,.29,.37,.34,0xba849a);
+        mesh.gem(side*4.22,.45,z,.17,.14,.16,t.light,.18,2);
+      }
+      const x = side*(6.25+random()*2.75);
+      const z = -15-random()*7;
+      island(mesh,x,-.37,z,2.8+random()*1.24);
+      for (let k=0; k<4; k++) {
+        bloom(mesh,x+(random()-.5)*2.9,.12,z+(random()-.5)*3.5,.55+random()*.88,
+          [0xe8879c,0xffb878,0xb699cf,0xffd994][(pattern+k)%4]);
+      }
+      if (pattern%2===0) {
+        const bx = side*(6.05+random()*1.45), bz = -21+random()*3;
+        mesh.ellipsoid(bx,.97,bz,.71,.81,.67,0x579779,.24);
+        mesh.ellipsoid(bx+side*.45,1.49,bz-.13,.59,.63,.52,0x83bf80,-.14);
+        mesh.ellipsoid(bx-side*.29,1.61,bz+.16,.49,.60,.52,0x9bc685,.13);
+      }
+    }
+    if (pattern===1) gardenArch(mesh,-15.4,false);
+    return mesh;
+  }
+
+  function springboard(m,x,z,used,time) {
+    const height = used ? .06 : .135 + Math.sin(time*5)*.018;
+    m.box(x,.044,z,1.55,.10,1.56,0x61577b);
+    m.box(x,.11+height*.53,z,1.36,height,1.40,0xa8cd9e);
+    m.box(x,.124+height,z,1.23,.045,1.31,0xe8c777);
+    for (const side of [-1,1]) {
+      m.box(x+side*.48,.156+height,z,.055,.018,1.02,0xf9efd0,0,0,2);
+    }
+    const y = .158+height;
+    m.triangle([x-.27,y,z+.15],[x+.27,y,z+.15],[x,y,z-.26],0x376f65,2);
+    m.triangle([x-.16,y,z+.40],[x+.16,y,z+.40],[x,y,z+.17],0x376f65,2);
   }
 
   function dockCrane(m, x, z, side, scale, t) {
@@ -224,6 +338,7 @@
   }
 
   function buildChunk(id, t, pattern) {
+    if (t.garden) return gardenChunk(pattern,t);
     const m = new Mesh(), random = game.randomize(144 + pattern * 71);
     m.box(0, -0.33, -CHUNK / 2, ROAD + 0.42, 0.62, CHUNK, t.metal);
     m.box(0, -0.062, -CHUNK / 2, ROAD, 0.12, CHUNK, t.road, 0, 0, t.dock ? 3 : 0);
@@ -303,11 +418,19 @@
   }
 
   function hazard(mesh, object, x, z, t) {
-    const orange = t.dock ? 0xb88751 : 0xe87d4a;
-    const tip = t.dock ? t.light : 0xffdf9e;
+    const orange = t.dock ? 0xb88751 : t.garden ? 0xcf7d86 : 0xe87d4a;
+    const tip = t.dock ? t.light : t.garden ? 0xf9c99d : 0xffdf9e;
     const dark = 0x283f42;
     if (t.dock && object.type === 'freight') {
       cargoBox(mesh,x,1,z,1.84,1.95,1.48,0x788263,t);
+      return;
+    }
+    if (t.garden && object.type === 'barrier') {
+      mesh.box(x,.27,z,1.81,.54,.72,0xc07b89);
+      mesh.box(x,.558,z,1.86,.165,.78,0xf6c59f);
+      for (const side of [-1,1]) {
+        mesh.box(x+side*.54,.31,z+.376,.16,.16,.043,0xffddaa,0,0,2);
+      }
       return;
     }
     if (object.type === 'barrier') {
@@ -376,82 +499,6 @@
     }
   }
 
-  function drawCourier(mesh, run, time, idle) {
-    const x = run.x, y = run.y, slide = run.slide > 0, air = y > 0.06;
-    const dead = run.outcome === 'crash', won = run.outcome === 'clear';
-    const stride = time * 12.6;
-    const bob = idle ? Math.sin(time * 2.3) * 0.035 : Math.sin(stride * 2) * 0.045;
-    const tilt = dead ? -0.58 : run.tilt, roll = Math.sin(tilt), cr = Math.cos(tilt);
-    const yaw = idle ? 0.22 : -run.tilt * 0.45, cy = Math.cos(yaw), sy = Math.sin(yaw);
-    const crouch = slide ? 0.57 : 1;
-    const lean = slide ? 0.48 : dead ? -0.32 : idle ? 0.01 : 0.12;
-    const forward = Math.sin(lean), upright = Math.cos(lean);
-    const field = run.route.id === 'graybay';
-    const navy = field ? 0x242f2c : 0x1c343a, teal = field ? 0x5f705c : 0x35636b;
-    const hem = field ? 0x858d77 : 0x79939a, white = 0xf3e9cc;
-    const jacket = field ? 0x6b7753 : 0xe97a43, orange = field ? 0x9d9b6a : 0xffa55c;
-    const hard = field ? 0x435348 : 0xa54336, gold = field ? 0xd3bc81 : 0xf2d385;
-    const dark = field ? 0x263430 : 0x473227;
-    mesh.frustum(x, 0.013, 0.18, 0.43 - y * 0.05, 0.43 - y * 0.05, 0.005, 0x385659, 12, 0, 0.84);
-    mesh.transform = ([px, py, pz]) => {
-      const yy = py * crouch * upright + pz * forward;
-      const zz = pz * upright - py * crouch * forward;
-      const xx = px * cr - yy * roll;
-      return [x + xx * cy + zz * sy, y + Math.max(-0.02, px * roll + yy * cr) + bob, zz * cy - xx * sy];
-    };
-    mesh.box(0, 0.94, 0, 0.56, 0.32, 0.39, navy);
-    mesh.box(0, 1.26, 0, 0.64, 0.55, 0.42, jacket);
-    mesh.box(0, 1.50, -0.02, 0.68, 0.20, 0.43, orange);
-    mesh.box(0, 1.05, 0.019, 0.63, 0.10, 0.44, hard);
-    mesh.box(0, 1.60, 0, 0.39, 0.16, 0.39, white);
-    mesh.frustum(0, 1.63, -0.018, 0.28, 0.34, 0.20, 0xc68057, 9, 0.18, 0.88);
-    mesh.frustum(0, 1.79, -0.025, 0.348, 0.295, 0.235, field ? 0x6f805c : 0xd55d3e, 10, 0.10, 0.95);
-    mesh.frustum(0, 1.99, -0.02, 0.295, 0.20, 0.125, orange, 10, 0.10, 0.95);
-    mesh.box(0, 1.79, -0.27, 0.52, 0.095, 0.20, dark);
-    mesh.box(0, 1.83, 0.294, 0.53, 0.080, 0.058, white);
-    mesh.box(0, 1.88, 0.316, 0.245, 0.062, 0.068, gold);
-    for (const s of [-1, 1]) {
-      mesh.box(s * 0.309, 1.827, -0.034, 0.092, 0.149, 0.17, dark);
-      mesh.box(s * 0.366, 1.826, -0.034, 0.028, 0.090, 0.10, gold);
-      mesh.box(s * 0.237, 1.30, 0.215, 0.09, 0.49, 0.052, navy);
-    }
-    mesh.box(0, 1.247, 0.312, 0.49, 0.44, 0.24, hard);
-    mesh.box(0, 1.297, 0.429, 0.47, 0.39, 0.085, gold);
-    mesh.box(0, 1.31, 0.483, 0.30, 0.23, 0.047, dark);
-    mesh.gem(0, 1.32, 0.52, 0.099, 0.114, 0.04, 0xf6df92, 0, 2);
-    mesh.box(0, 1.112, 0.468, 0.31, 0.073, 0.064, 0xdea75c);
-    if (field) {
-      mesh.box(.235,1.31,.51,.12,.36,.12,hard);
-      mesh.box(.235,1.53,.51,.038,.23,.038,dark,0,.12);
-      mesh.box(.24,1.396,.579,.064,.069,.025,0xb2f6d4,0,0,2);
-      mesh.box(-.19,1.24,.48,.035,.29,.024,white);
-    }
-    for (const s of [-1, 1]) {
-      const step = dead ? s * 0.28 : idle ? s * 0.12 : Math.sin(stride + (s < 0 ? Math.PI : 0)) * 0.82;
-      const leg = slide ? 1.03 : air ? s * 0.36 - 0.30 : step;
-      const arm = slide ? -0.98 : dead ? s * 0.74 : won ? 2.42 : air ? -0.58 + s * 0.20 : -step;
-      const kneeY = 0.89 - Math.cos(leg) * 0.37, kneeZ = -Math.sin(leg) * 0.37;
-      const kneeBend = slide ? -0.1 : air ? leg - 0.68 : idle ? leg - 0.09 : leg - Math.max(0.11, Math.cos(stride + s) * 0.59);
-      const footY = kneeY - Math.cos(kneeBend) * 0.34;
-      const footZ = kneeZ - Math.sin(kneeBend) * 0.34;
-      mesh.box(s * 0.168, (0.89 + kneeY) / 2, kneeZ / 2, 0.245, 0.44, 0.264, teal, 0, leg);
-      mesh.box(s * 0.168, (kneeY + footY) / 2, (kneeZ + footZ) / 2, 0.19, 0.375, 0.225, navy, 0, kneeBend);
-      mesh.box(s * 0.172, footY - 0.066, footZ - 0.059, 0.22, 0.18, 0.355, orange, 0, 0.15 * leg);
-      mesh.box(s * 0.172, footY - 0.133, footZ - 0.065, 0.226, 0.07, 0.37, white, 0, 0.15 * leg);
-      mesh.box(s * 0.17, footY + 0.06, footZ, 0.19, 0.079, 0.231, hem, 0, kneeBend);
-      const elbowY = 1.48 - Math.cos(arm) * 0.28, elbowZ = -Math.sin(arm) * 0.28;
-      const forearm = arm + (idle ? 0.33 : 0.85);
-      const handY = elbowY - Math.cos(forearm) * 0.25, handZ = elbowZ - Math.sin(forearm) * 0.25;
-      mesh.box(s * 0.405, (1.48 + elbowY) / 2, elbowZ / 2, 0.222, 0.35, 0.23, orange, 0, arm);
-      mesh.box(s * 0.44, (elbowY + handY) / 2, (elbowZ + handZ) / 2, 0.173, 0.28, 0.175, jacket, 0, forearm);
-      mesh.box(s * 0.45, handY, handZ, 0.16, 0.14, 0.162, navy, 0, forearm);
-    }
-    const ripple = Math.sin(time * 8) * 0.11;
-    mesh.quad([-0.08, 1.63, 0.16], [0.04, 1.60, 0.16], [-0.13 + ripple, 1.54, 0.61], [-0.23 + ripple, 1.61, 0.61], white, 2);
-    mesh.quad([-0.23 + ripple, 1.61, 0.61], [-0.13 + ripple, 1.54, 0.61], [-0.37 + ripple, 1.53, 0.95], [-0.40 + ripple, 1.62, 0.86], gold, 2);
-    mesh.transform = null;
-  }
-
   function drawTurbine(m, x, z, time) {
     const angle = -time * 0.52 + x * 0.2;
     m.frustum(x, 7.04, z + 0.52, 0.21, 0.20, 0.16, 0xff9568, 8, 0, 0.8);
@@ -471,11 +518,12 @@
       this.cache = {};
       this.effects = [];
       this.cameraX = 0;
+      this.cameraY = 0;
     }
 
     effect(type, run, data) {
-      if (!['coin', 'jump', 'land', 'block', 'crash', 'power', 'finish', 'slide'].includes(type)) return;
-      const bright = { coin: 0xffd76d, block: 0x9bf9f2, power: 0xcafb7d, crash: 0xff8459, finish: 0xe2fd8d };
+      if (!['coin','jump','land','block','crash','power','finish','slide','spring'].includes(type)) return;
+      const bright = { coin:0xffd76d, block:0x9bf9f2, power:0xcafb7d, crash:0xff8459, finish:0xe2fd8d, spring:0xffe09e };
       const total = type === 'finish' ? 26 : (type === 'crash' || type === 'block' ? 15 : 7);
       const random = game.randomize(Math.round(run.time * 1000 + run.coins * 897 + 193));
       for (let i = 0; i < total; i++) {
@@ -483,7 +531,8 @@
         const angle = random() * TAU;
         this.effects.push({
           x: type === 'coin' && data ? data.lane * game.LANE : run.x,
-          y: type === 'land' || type === 'jump' || type === 'slide' ? 0.13 : 0.66 + random() * 0.55,
+          y: type === 'coin' && data && data.height ? data.height :
+            ['land','jump','slide','spring'].includes(type) ? 0.13 : 0.66+random()*.55,
           vx: speed * Math.cos(angle), vz: speed * Math.sin(angle),
           vy: 0.5 + random() * 2.2, life: 0.32 + random() * 0.33, full: 0.65,
           z: 0.2, color: bright[type] || 0xcfdfce,
@@ -503,12 +552,14 @@
       const aspect = width / height;
       const tall = aspect < 0.78;
       const follow = tall ? 0.69 : 0.48;
-      this.cameraX += (run.x * follow - this.cameraX) * (1 - Math.exp(-12 * dt));
+      const lead = game.clamp(run.lateralSpeed*.019,-.23,.23);
+      this.cameraX += (run.x*follow+lead-this.cameraX)*(1-Math.exp(-10*dt));
+      this.cameraY += (Math.min(run.y*.32,.72)-this.cameraY)*(1-Math.exp(-6*dt));
       const fov = tall ? (idle ? 0.97 : 1.04) : 0.88;
       const eyeHeight = idle && tall ? 2.62 : 3.70;
       const targetHeight = idle && tall ? (height < 720 ? -2.65 : -2.15) : 1.22;
-      const eye = [this.cameraX + shake, eyeHeight + run.y * 0.12, tall && !idle ? 9.0 : 8.35];
-      const at = [this.cameraX * 0.42, targetHeight + run.y * 0.15, -16.5];
+      const eye = [this.cameraX+shake,eyeHeight+this.cameraY,tall && !idle ? 9.0 : 8.35];
+      const at = [this.cameraX*.42+lead*.34,targetHeight+this.cameraY*.72,-16.5];
       renderer.begin(t, time, eye, at, fov);
       renderer.mesh(themeMesh.background);
 
@@ -531,16 +582,19 @@
       if (run.route.length-run.distance < 155) {
         const z = run.distance-run.route.length;
         if (t.dock) extractionGate(m,z,t,time);
+        else if (t.garden) gardenArch(m,z,true);
         else worldFinish(m,z,t);
       }
 
       for (let i = run.index; i < run.objects.length; i++) {
         const obj = run.objects[i], z = run.distance - obj.at, x = obj.lane * game.LANE;
         if (z < -142) break;
-        if (z > 5 || obj.cleared) continue;
-        if (obj.type === 'coin') {
+        if (z > 5 || (obj.cleared && obj.type !== 'spring')) continue;
+        if (obj.type === 'spring') {
+          springboard(m,x,z,obj.cleared,time);
+        } else if (obj.type === 'coin') {
           const rot = time * 3 + i * 0.19;
-          const h = 0.82 + 0.10 * Math.sin(time * 3.6 + i * 0.3);
+          const h = (obj.height || .82) + .10*Math.sin(time*3.6+i*.3);
           m.gem(x, h, z, 0.245, 0.34, 0.119, 0xffc76a, rot);
           m.gem(x + Math.sin(rot) * 0.05, h, z + Math.cos(rot) * 0.095, 0.153, 0.212, 0.045, 0xffe2a0, rot, 2);
         } else if (obj.type === 'item') {
@@ -552,7 +606,7 @@
           hazard(m, obj, x, z, t);
         }
       }
-      drawCourier(m, run, idle ? time : run.time, idle);
+      courier.drawCourier(m, run, idle ? time : run.time, idle);
       if (run.active.shield || run.active.magnet || run.active.double) {
         const color = run.active.shield ? 0x9cf8ec : run.active.magnet ? 0xffaa89 : 0xdffa7c;
         for (let i = 0; i < 9; i++) {

@@ -18,6 +18,16 @@
         ['barrier', 0, 91, 1, 85],
       ],
     },
+    {
+      id: 'garden', name: '跃光花园', region: '空岛跳跃航线', length: 780,
+      terrain: '越过浮岛石阶，踏上弹跳台收集高空风标。',
+      hazards: ['barrier', 'barrier', 'gantry', 'freight'], color: '#abf1a1', springs: true,
+      opening: [
+        ['barrier', 0, 33, -1, 27],
+        ['freight', 1, 72, 0, 65],
+        ['gantry', 0, 94, 1, 87],
+      ],
+    },
   ];
   const standardOpening = [
     ['barrier', 0, 34, -1, 29],
@@ -85,6 +95,12 @@
     function trail(lane, at, length = 4) {
       for (let step = 0; step < length; step++) add('coin', lane, at + step * 2.65);
     }
+    function spring(lane, at) {
+      add('spring',lane,at);
+      for (const [distance,height] of [[4,2.3],[7,2.9],[10,3.2],[13,2.6]]) {
+        objects.push({type:'coin',lane,at:at+distance,height,cleared:false});
+      }
+    }
 
     trail(0, 9, 6);
     for (const [type, lane, at, bypass, trailStart] of route.opening || standardOpening) {
@@ -93,6 +109,7 @@
     }
     add('item', 0, 104, 'shield');
     trail(0, 108, 3);
+    if (route.springs) spring(-1,46);
 
     let row = 0;
     for (let at = 125; at < route.length - 18;) {
@@ -107,7 +124,9 @@
       }
       trail(safe, at - 5);
       if (row % 5 === 3) add('item', safe, at + 6.5, items[Math.floor(random() * items.length)].id);
-      at += difficulty.spacing + (row % 5 === 4 ? 10 : 0) + random() * 5;
+      const rest = row % 5 === 4;
+      if (route.springs && rest && at+21 < route.length-14) spring(safe,at+7);
+      at += difficulty.spacing + (rest ? 10 : 0) + random() * 5;
       row++;
     }
     for (const lane of lanes) trail(lane, route.length - 12, 4);
@@ -119,22 +138,33 @@
       route, difficulty, objects: generateRoute(route, difficulty, seed), index: 0,
       time: 0, distance: 0, speed: difficulty.speed, score: 0, scoreExact: 0,
       coins: 0, coinPoints: 0, lane: 0, x: 0, y: 0, velocity: 0,
-      jumpBuffer: 0, slide: 0, tilt: 0, bump: 0, immunity: 0,
+      jumpBuffer: 0, slide: 0, slideOnLand: false, slideBlend: 0,
+      tilt: 0, lateralSpeed: 0, stride: 0, landing: 0, bump: 0, immunity: 0,
       active: { shield: 0, magnet: 0, double: 0 }, outcome: '', settled: false,
     };
   }
 
-  function control(run, action) {
+  function control(run, action, emit) {
     if (run.outcome) return;
     if (action === 'left' || action === 'right') {
       run.lane = clamp(run.lane + (action === 'left' ? -1 : 1), -1, 1);
     }
-    if (action === 'jump') run.jumpBuffer = 0.14;
+    if (action === 'jump') run.jumpBuffer = 0.19;
     if (action === 'slide') {
-      if (run.y > 0) run.velocity = Math.min(-11, run.velocity);
-      if (!run.slide) run.slide = 0.82;
       run.jumpBuffer = 0;
+      if (run.y > 0) {
+        run.velocity = Math.min(-12.4,run.velocity);
+        run.slideOnLand = true;
+      } else {
+        startSlide(run,emit);
+      }
     }
+  }
+
+  function startSlide(run, emit) {
+    if (run.slide > 0) return;
+    run.slide = 0.78;
+    if (emit) emit('slide');
   }
 
   function activate(run, id, emit) {
@@ -145,32 +175,43 @@
   }
 
   function advance(run, dt, emit) {
-    if (run.outcome) return;
+    if (run.outcome || dt <= 0) return;
     run.time += dt;
     for (const item of items) run.active[item.id] = Math.max(0, run.active[item.id] - dt);
     run.bump = Math.max(0, run.bump - dt);
     run.immunity = Math.max(0, run.immunity - dt);
+    run.landing = Math.max(0,run.landing-dt*5.2);
     run.slide = Math.max(0, run.slide - dt);
-    if (run.jumpBuffer > 0 && !run.y && !run.slide) {
-      run.velocity = 9.7;
+    if (run.jumpBuffer > 0 && !run.y && run.slide <= 0.105) {
+      run.velocity = 10.1;
       run.jumpBuffer = 0;
+      run.slide = 0;
       emit('jump');
     }
     run.jumpBuffer = Math.max(0, run.jumpBuffer - dt);
     if (run.y || run.velocity > 0) {
-      run.velocity -= 22 * dt;
+      run.velocity -= (run.velocity > 0 ? 23 : 27) * dt;
       run.y += run.velocity * dt;
       if (run.y <= 0) {
+        run.landing = clamp(-run.velocity/12,0,1);
         run.y = 0;
         run.velocity = 0;
         emit('land');
+        if (run.slideOnLand) {
+          run.slideOnLand = false;
+          startSlide(run,emit);
+        }
       }
     }
+    run.slideBlend += ((run.slide > 0 || run.slideOnLand ? 1 : 0)-run.slideBlend)*(1-Math.exp(-dt*21));
 
     const difference = run.lane * LANE - run.x;
-    run.x += difference * (1 - Math.exp(-15 * dt));
-    run.tilt += (clamp(-difference * 0.22, -0.38, 0.38) - run.tilt) * (1 - Math.exp(-13 * dt));
+    const sideStep = difference*(1-Math.exp(-18.5*dt));
+    run.x += sideStep;
+    run.lateralSpeed += (sideStep/dt-run.lateralSpeed)*(1-Math.exp(-16*dt));
+    run.tilt += (clamp(-run.lateralSpeed*.019,-.33,.33)-run.tilt)*(1-Math.exp(-18*dt));
     run.speed = Math.min(run.difficulty.max, run.difficulty.speed + run.distance * 0.018);
+    run.stride += dt*(9.8+run.speed*.235);
     const traveled = Math.min(run.speed * dt, run.route.length - run.distance);
     run.distance += traveled;
     const multiplier = (run.active.double > 0 ? 2 : 1) * run.difficulty.factor;
@@ -185,7 +226,8 @@
       const lateral = Math.abs(run.x - object.lane * LANE);
       if (object.type === 'coin') {
         const attracting = run.active.magnet > 0;
-        if ((attracting && ahead < 4.2) || (lateral < 0.85 && run.y < 1.22 && Math.abs(ahead) < 0.85)) {
+        const heightMatch = object.height ? Math.abs(run.y+.78-object.height) < .84 : run.y < 1.22;
+        if ((attracting && ahead < 4.2) || (lateral < 0.85 && heightMatch && Math.abs(ahead) < 0.85)) {
           object.cleared = true;
           run.coins++;
           run.coinPoints += run.active.double > 0 ? 10 : 5;
@@ -198,6 +240,17 @@
         if (lateral < 0.9 && Math.abs(ahead) < 1.05) {
           object.cleared = true;
           activate(run, object.item, emit);
+        }
+        continue;
+      }
+      if (object.type === 'spring') {
+        if (lateral < .85 && Math.abs(ahead) < .85 && run.y < .12 && run.velocity <= 0) {
+          object.cleared = true;
+          run.velocity = 12.35;
+          run.slide = 0;
+          run.jumpBuffer = 0;
+          run.landing = 0;
+          emit('spring',object);
         }
         continue;
       }

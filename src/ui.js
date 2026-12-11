@@ -116,6 +116,7 @@
       canyon: ['#f0b58c','#b86a52','#833d3b','#fae0a6'],
       polar: ['#747eb0','#4a5c9a','#283b72','#9cf8d1'],
       graybay: ['#617b73','#425651','#203833','#ffce82'],
+      garden: ['#a6d7ed','#c88c9f','#6bac77','#fff0b7'],
     }[route.id];
     c.fillStyle = colors[0]; c.fillRect(x, y, w, h);
     c.fillStyle = colors[3]; c.beginPath(); c.arc(x+w*0.74,y+h*0.28,h*0.15,0,Math.PI*2); c.fill();
@@ -131,6 +132,13 @@
       c.fillStyle = colors[3];
       c.fillRect(x+w*.15,y+h*.63,w*.11,h*.08);
       c.fillRect(x+w*.79,y+h*.72,w*.13,h*.08);
+    } else if (route.springs) {
+      peaks([[0,.59],[.18,.66],[.30,.47],[.50,.58],[.68,.34],[.84,.53],[1,.60]], colors[1]);
+      c.fillStyle = colors[2];
+      c.fillRect(x+w*.13,y+h*.57,w*.37,h*.16);
+      c.fillRect(x+w*.61,y+h*.45,w*.37,h*.14);
+      c.fillStyle = colors[3];
+      c.fillRect(x+w*.27,y+h*.51,w*.17,h*.08);
     } else {
       peaks([[0,.9],[.21,.34],[.30,.50],[.40,.31],[.51,.61],[.7,.58],[.87,.25],[1,.52]], colors[1]);
       peaks([[0,.88],[.2,.61],[.33,.51],[.51,.85],[.70,.65],[.9,.49],[1,.74]], colors[2]);
@@ -231,6 +239,7 @@
     home(app, w, h, top, bottom, wide, pad) {
       const c = this.c, route = app.route, profile = app.profile;
       const extraction = route.id === 'graybay';
+      const featured = extraction || route.springs;
       const night = route.id === 'polar' || extraction;
       const titleColor = night ? paper : ink;
       const captionColor = extraction ? route.color : night ? '#cce6e0' : '#284c49';
@@ -266,15 +275,15 @@
       if (wide) {
         const y = Math.max(top+125,h*0.31);
         line(c,side,y-17,36,captionColor);
-        text(c,extraction ? route.region : game.routes.length+' 条航线 · 3D 跑酷',side,y-34,12,captionColor,800);
+        text(c,featured ? route.region : game.routes.length+' 条航线 · 3D 跑酷',side,y-34,12,captionColor,800);
         text(c,'季风',side-4,y+47,83,titleColor,900);
         text(c,'信使',side-4,y+133,83,titleColor,900);
-        text(c,extraction ? route.terrain : '收集风标，跑完你的航线。',side+1,y+205,16,titleColor,690);
+        text(c,featured ? route.terrain : '收集风标，跑完你的航线。',side+1,y+205,16,titleColor,690);
         this.button('help','操作指南',side,h-bottom-46,111,37,{fill:'rgba(16,33,33,.78)',size:12});
       } else {
         const titleY = top+Math.min(103, h*0.14);
         text(c,'季风信使',w/2,titleY+9,55,titleColor,900,'center');
-        text(c,extraction ? route.terrain : '收集风标，跑完你的航线。',w/2,titleY+54,12,titleColor,700,'center');
+        text(c,featured ? route.terrain : '收集风标，跑完你的航线。',w/2,titleY+54,12,titleColor,700,'center');
       }
 
       panel(c,panelX,panelY,panelW,panelH,15,dark,'rgba(222,247,223,.28)');
@@ -307,7 +316,8 @@
       text(c,'最高分  '+formatted(record.score),bx,diffY+50,11,muted,650);
       text(c,'计分 ×'+app.difficulty.factor,bx+bw,diffY+50,11,muted,650,'right');
       line(c,bx,start-8,bw);
-      this.button('start',extraction ? '开始撤离' : '开始跑酷',bx,start,bw,45,{icon:'play',fill:extraction ? route.color : lime,color:ink,radius:8,size:16});
+      this.button('start',extraction ? '开始撤离' : route.springs ? '跃入花园' : '开始跑酷',bx,start,bw,45,
+        {icon:'play',fill:featured ? route.color : lime,color:ink,radius:8,size:16});
       if (!wide) {
         this.button('help','操作指南',w/2-48,h-bottom-20,96,25,{fill:'rgba(14,31,32,.66)',size:11,radius:7});
       }
@@ -354,7 +364,10 @@
         text(c,'1 / 2 / 3  使用道具',w-33,h-bottom-23,12,paper,650,'right');
       } else if (run.time < 7) {
         panel(c,(w-bw)/2,h-bottom-92,bw,25,7,'rgba(12,29,30,.68)');
-        text(c,'左右滑换道  ·  上滑跳跃  ·  下滑滑铲',w/2,h-bottom-80,12,paper,650,'center');
+        const tip = run.route.springs && run.distance > 24 && run.distance < 59
+          ? '左道弹跳台  ·  踩上即可跃向高空风标'
+          : '左右滑换道  ·  上滑跳跃  ·  下滑滑铲';
+        text(c,tip,w/2,h-bottom-80,12,paper,650,'center');
       }
     }
 

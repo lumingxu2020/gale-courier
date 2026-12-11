@@ -13,6 +13,14 @@
     return [a[0] / length, a[1] / length, a[2] / length];
   };
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const diffuse = n => .68 + .37*Math.max(0,dot(n,[-.38,.82,.43])) + Math.max(0,n[2])*.045;
+  const roundRings = Array.from({length:6},(_,ring) => {
+    const pitch = (ring/5-.5)*Math.PI;
+    return Array.from({length:10},(_,side) => {
+      const yaw = side/10*TAU;
+      return [Math.cos(yaw)*Math.cos(pitch),Math.sin(pitch),Math.sin(yaw)*Math.cos(pitch)];
+    });
+  });
 
   class Mesh {
     constructor() {
@@ -29,7 +37,7 @@
         c = this.transform(c);
       }
       const n = unit(cross(sub(b, a), sub(c, a)));
-      const light = material ? 1 : 0.68 + 0.37 * Math.max(0, dot(n, [-0.38, 0.82, 0.43])) + Math.max(0, n[2]) * 0.045;
+      const light = material ? 1 : diffuse(n);
       const [r, g, blue] = rgb(color);
       for (const p of [a, b, c]) this.vertices.push(p[0], p[1], p[2], r * light, g * light, blue * light, material);
     }
@@ -83,6 +91,30 @@
         const j = (i + 1) % 4;
         this.triangle(pts[j], pts[i], [x, y + height, z], color, material);
         this.triangle(pts[i], pts[j], [x, y - height, z], color, material);
+      }
+    }
+
+    ellipsoid(x, y, z, rx, ry, rz, color, pitch = 0) {
+      const sin = Math.sin(pitch), cos = Math.cos(pitch), shade = rgb(color);
+      const transform = this.transform;
+      const origin = transform ? transform([0,0,0]) : null;
+      const rings = roundRings.map(ring => ring.map(([a,b,c]) => {
+        const y0 = b*ry, z0 = c*rz;
+        const position = [x+a*rx,y+y0*cos-z0*sin,z+y0*sin+z0*cos];
+        const normalY = b/ry, normalZ = c/rz;
+        let normal = [a/rx,normalY*cos-normalZ*sin,normalY*sin+normalZ*cos];
+        if (transform) normal = sub(transform(normal),origin);
+        const light = diffuse(unit(normal));
+        const p = transform ? transform(position) : position;
+        return [...p,shade[0]*light,shade[1]*light,shade[2]*light,0];
+      }));
+      for (let r=0; r<rings.length-1; r++) {
+        const lower = rings[r], upper = rings[r+1];
+        for (let i=0; i<lower.length; i++) {
+          const j = (i+1)%lower.length;
+          if (r>0) this.vertices.push(...lower[j],...lower[i],...upper[i]);
+          if (r<rings.length-2) this.vertices.push(...lower[j],...upper[i],...upper[j]);
+        }
       }
     }
   }

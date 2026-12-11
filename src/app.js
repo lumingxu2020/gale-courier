@@ -43,6 +43,7 @@
     preview() {
       this.run = game.createRun(this.route, this.difficulty, 410);
       this.world.cameraX = 0;
+      this.world.cameraY = 0;
       this.world.effects.length = 0;
     }
 
@@ -111,6 +112,7 @@
       this.seed = (this.seed + 0x9e3779b9) >>> 0;
       this.run = game.createRun(this.route, this.difficulty, this.seed);
       this.world.cameraX = 0;
+      this.world.cameraY = 0;
       this.world.effects.length = 0;
       this.result = null;
       this.finishAt = null;
@@ -141,6 +143,7 @@
       if (type === 'crash' && this.host.vibrate) this.host.vibrate();
       if (type === 'power') this.notify(payload.name + '已激活',1.3);
       if (type === 'block') this.notify('护盾挡住了碰撞',1.5);
+      if (type === 'spring') this.notify('弹跳台',1);
     }
 
     dispatch(id) {
@@ -203,8 +206,7 @@
 
     input(action) {
       if (this.screen !== 'playing' || this.run.outcome) return;
-      if (action === 'slide' && !this.run.slide) this.feedback('slide');
-      game.control(this.run,action);
+      game.control(this.run,action,(type,data) => this.feedback(type,data));
     }
 
     key(code, shift) {
@@ -230,23 +232,25 @@
       this.pointer = { id,x,y, button:this.ui.hit(x,y), swiped:false };
     }
 
-    movePointer(id,x,y) {
+    movePointer(id,x,y,released = false) {
       const p = this.pointer;
-      if (!p || p.id !== id || p.swiped || p.button || this.screen !== 'playing') return;
+      if (!p || p.id !== id || p.swiped || this.screen !== 'playing') return;
       const dx = x-p.x, dy = y-p.y;
-      const threshold = Math.max(20, Math.min(34,this.view.width*0.067));
-      if (Math.max(Math.abs(dx),Math.abs(dy)) < threshold) return;
+      const ax = Math.abs(dx), ay = Math.abs(dy);
+      const threshold = Math.max(13,Math.min(23,this.view.width*.038));
+      const major = Math.max(ax,ay), minor = Math.min(ax,ay);
+      if (major < threshold || (!released && minor > major*.83 && major < threshold*1.85)) return;
       p.swiped = true;
-      if (Math.abs(dx) > Math.abs(dy)) this.input(dx>0 ? 'right' : 'left');
+      if (ax > ay) this.input(dx>0 ? 'right' : 'left');
       else this.input(dy<0 ? 'jump' : 'slide');
     }
 
     endPointer(id,x,y) {
       const p = this.pointer;
       if (!p || p.id !== id) return;
-      this.movePointer(id,x,y);
+      this.movePointer(id,x,y,true);
       this.pointer = null;
-      if (!p.swiped && p.button && Math.hypot(x-p.x,y-p.y) <= 26) {
+      if (!p.swiped && p.button && Math.hypot(x-p.x,y-p.y) <= 18) {
         const end = this.ui.hit(x,y);
         if (end && end.id === p.button.id) {
           this.dispatch(end.id);

@@ -45,6 +45,41 @@ test('shield absorbs exactly one collision and cannot save against a later one',
   assert.equal(run.outcome,'crash');
 });
 
+test('jump buffers before touchdown and an airborne slide begins on landing', () => {
+  const run = make();
+  run.objects = [];
+  const events = [];
+  const emit = name => events.push(name);
+  game.control(run,'jump');
+  until(run,state => state.velocity < -7 && state.y < .62,emit);
+  game.control(run,'jump');
+  until(run,() => events.filter(name => name === 'jump').length === 2,emit);
+  until(run,state => state.y > .8,emit);
+  game.control(run,'slide',emit);
+  assert.equal(run.slide,0);
+  assert.equal(run.slideOnLand,true);
+  assert.ok(run.velocity < -12);
+  until(run,state => state.slide > 0,emit);
+  assert.deepEqual(events,['jump','land','jump','land','slide']);
+  assert.equal(run.y,0);
+  assert.equal(run.slideOnLand,false);
+});
+
+test('Garden spring pads launch once and reach the raised trail on every difficulty', () => {
+  const route = game.routes.find(entry => entry.id === 'garden');
+  for (const difficulty of game.difficulties) {
+    const run = game.createRun(route,difficulty,8);
+    const events = [];
+    game.control(run,'left');
+    until(run,state => state.distance >= 63,(type,object) => {
+      if (type === 'spring' || object?.height) events.push(type);
+    });
+    assert.equal(run.outcome,'');
+    assert.equal(events.filter(name => name === 'spring').length,1);
+    assert.ok(events.filter(name => name === 'coin').length >= 2,difficulty.id);
+  }
+});
+
 test('magnet and double points combine across lanes and expire', () => {
   const run = make();
   run.objects = [
@@ -67,7 +102,7 @@ test('all difficulty and route combinations are beatable by following open lanes
     for (const difficulty of game.difficulties) {
       for (const seed of [1,8,551]) {
         const run = game.createRun(route,difficulty,seed);
-        const hazards = run.objects.filter(({type}) => !['coin','item'].includes(type));
+        const hazards = run.objects.filter(({type}) => ['barrier','freight','gantry'].includes(type));
         while (!run.outcome) {
           const ahead = hazards.find(({at}) => at > run.distance+1 && at-run.distance < 11.5);
           if (ahead) {
@@ -110,14 +145,16 @@ test('invalid local data falls back to defaults or bounded values', () => {
   assert.deepEqual(profile.inventory,{shield:99,magnet:0,double:0});
 });
 
-test('existing saves gain an empty Graybay record and keep their previous progress', () => {
+test('existing saves gain empty new route records and retain their progress', () => {
   const save = game.loadProfile(() => '');
   save.route = 'polar';
   save.records.polar.hard = {score:2400,distance:860,clears:0};
   delete save.records.graybay;
+  delete save.records.garden;
   const restored = game.loadProfile(() => JSON.stringify(save));
   assert.equal(restored.route,'polar');
   assert.equal(restored.points,save.points);
   assert.deepEqual(restored.records.polar.hard,save.records.polar.hard);
   assert.deepEqual(restored.records.graybay.hard,{score:0,distance:0,clears:0});
+  assert.deepEqual(restored.records.garden.hard,{score:0,distance:0,clears:0});
 });

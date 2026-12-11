@@ -99,11 +99,15 @@ test('WeChat entry boots, handles touch and lifecycle, and saves purchases and r
     frame(55);
     assert.equal(music.src,'audio/music-canyon.mp3');
     assert.equal(music.playing,true);
-    tap(321,601);
+    tap(260,601);
     frame(59);
     assert.ok(labels.includes('灰湾撤离'));
     assert.equal(music.src,'audio/music-graybay.mp3');
     assert.equal(JSON.parse(storage.get(STORAGE_KEY)).route,'graybay');
+    tap(325,601);
+    frame(61);
+    assert.ok(labels.includes('跃入花园'));
+    assert.equal(music.src,'audio/music-garden.mp3');
     tap(193,735);
     frame(64);
     assert.ok(labels.includes('得分'));
@@ -116,11 +120,13 @@ test('WeChat entry boots, handles touch and lifecycle, and saves purchases and r
     assert.ok(labels.includes('护盾已激活'));
 
     touch('TouchStart',190,460);
-    touch('TouchMove',190,375);
-    touch('TouchEnd',190,375);
+    touch('TouchMove',190,442);
+    frame(96);
+    assert.ok(clips.some(clip => clip.src === 'audio/jump.wav' && clip.playing));
+    touch('TouchEnd',190,442);
     listeners.Hide();
     assert.equal(music.playing,false);
-    frame(96);
+    frame(112);
     listeners.Show();
     frame(256);
     assert.ok(labels.includes('已暂停'));

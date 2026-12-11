@@ -6,7 +6,7 @@
 
   const cues = {
     start:'start', tap:'coin', coin:'coin', jump:'jump', slide:'slide',
-    power:'power', block:'power', crash:'crash', finish:'finish',
+    power:'power', block:'power', crash:'crash', finish:'finish', land:'land', spring:'spring',
   };
   const musicVolume = {home:0.32, shop:0.23, help:0.23, playing:0.5, result:0.26};
 
